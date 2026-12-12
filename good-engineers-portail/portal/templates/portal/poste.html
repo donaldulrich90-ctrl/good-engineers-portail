@@ -35,10 +35,35 @@
 {% for e in erreurs %}<p style="color:#e0794a;font-size:13px">⚠ {{ e }}</p>{% endfor %}
 {% if message %}<p style="color:#e0794a;font-size:13px">⚠ {{ message }}</p>{% endif %}
 
+{% if conflits %}
+<div style="background:rgba(217,83,79,.12);border:1px solid rgba(217,83,79,.45);border-radius:10px;padding:12px 16px;margin-bottom:16px">
+  <b>⚠ Conflits mine / forage à régler avant ou pendant le poste</b>
+  <ul style="margin:6px 0 0;padding-left:18px">{% for c in conflits %}<li style="color:{% if c.niveau == 'critique' %}#f0a6a3{% else %}#e8c46a{% endif %}">{% if c.niveau == 'critique' %}<b>Critique</b> — {% endif %}{{ c.texte }}</li>{% endfor %}</ul>
+</div>
+{% elif mine.programmes and forages %}
+<p style="color:var(--ok);font-size:13px;margin:0 0 14px">✓ Aucun conflit entre les positions des foreuses et le programme de la mine.</p>
+{% endif %}
+
 <div class="vp-grid">
   <section class="vp-col">
     <h2>Côté mine (chargement / transport)</h2>
     {% if mine %}
+      <h3 style="font-size:14px;margin:4px 0 6px">Programme de poste de la mine</h3>
+      {% for prog in mine.programmes %}
+        <p class="mut" style="font-size:12px;margin:0 0 6px">Poste de {{ prog.poste|lower }} · {% if prog.statut == "cloture" %}clôturé{% else %}publié{% endif %}{% if prog.superviseur %} · superviseur {{ prog.superviseur }}{% endif %}</p>
+        <div class="card" style="padding:0;margin-bottom:12px"><table class="vp"><thead><tr><th>Type</th><th>Engin</th><th>Emplacement</th><th>Pattern</th><th>Détail</th></tr></thead><tbody>
+        {% for l in prog.lignes %}<tr>
+          <td>{% if l.categorie == "chargement" %}Chargement{% elif l.categorie == "camion" %}Camion{% elif l.categorie == "tir" %}<span class="vp-bad">Tir</span>{% else %}Auxiliaire{% endif %}</td>
+          <td><b>{{ l.engin|default:"—" }}</b>{% if l.operateur %}<br><span class="mut" style="font-size:11px">{{ l.operateur }}</span>{% endif %}</td>
+          <td>{{ l.emplacement|default:"—" }}</td>
+          <td style="font-family:monospace">{{ l.pattern|default:"—" }}</td>
+          <td style="font-size:12px">{% if l.categorie == "chargement" %}{% if l.materiau == "minerai" %}Minerai{% elif l.materiau == "sterile" %}Stérile{% endif %}{% elif l.categorie == "camion" %}→ {{ l.pelle }}{% if l.destination %} · {{ l.destination }}{% endif %}{% elif l.categorie == "tir" %}{% if l.heure %}à {{ l.heure }}{% endif %}{% if l.perimetre %} · {{ l.perimetre }}{% endif %}{% endif %}{% if l.consignes %}<br>📋 {{ l.consignes }}{% endif %}{% if l.hse %}<br><span class="vp-bad">⚠ {{ l.hse }}</span>{% endif %}</td>
+        </tr>{% endfor %}
+        </tbody></table></div>
+      {% empty %}
+        <p class="vp-vide">Aucun programme de poste publié côté mine.</p>
+      {% endfor %}
+      <h3 style="font-size:14px;margin:14px 0 6px">Production du poste</h3>
       <div class="vp-kpis">
         <div class="vp-kpi"><div class="lab">Tonnage du poste</div><div class="val" style="color:var(--acc)">{{ mine.totaux.total_t|floatformat:0 }} t</div><div class="mut" style="font-size:11px">{{ mine.totaux.voyages|floatformat:0 }} voyages</div></div>
         <div class="vp-kpi"><div class="lab">Minerai / stérile</div><div class="val">{{ mine.totaux.minerai_t|floatformat:0 }} / {{ mine.totaux.sterile_t|floatformat:0 }}</div><div class="mut" style="font-size:11px">{% if mine.totaux.ratio is not None %}Ratio {{ mine.totaux.ratio }}{% else %}—{% endif %}{% if mine.totaux.teneur is not None %} · teneur {{ mine.totaux.teneur }} g/t{% endif %}</div></div>
