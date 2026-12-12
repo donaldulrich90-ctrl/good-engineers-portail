@@ -53,13 +53,19 @@
         <p class="mut" style="font-size:12px;margin:0 0 6px">Poste de {{ prog.poste|lower }} · {% if prog.statut == "cloture" %}clôturé{% else %}publié{% endif %}{% if prog.superviseur %} · superviseur {{ prog.superviseur }}{% endif %}</p>
         <div class="card" style="padding:0;margin-bottom:12px"><table class="vp"><thead><tr><th>Type</th><th>Engin</th><th>Emplacement</th><th>Pattern</th><th>Détail</th></tr></thead><tbody>
         {% for l in prog.lignes %}<tr>
-          <td>{% if l.categorie == "chargement" %}Chargement{% elif l.categorie == "camion" %}Camion{% elif l.categorie == "tir" %}<span class="vp-bad">Tir</span>{% else %}Auxiliaire{% endif %}</td>
-          <td><b>{{ l.engin|default:"—" }}</b>{% if l.operateur %}<br><span class="mut" style="font-size:11px">{{ l.operateur }}</span>{% endif %}</td>
+          <td>{% if l.categorie == "chargement" %}Chargement{% elif l.categorie == "camion" %}Camion{% elif l.categorie == "tir" %}<span class="vp-bad">Tir</span>{% elif l.categorie == "reparation" %}🔧 Réparation{% else %}Auxiliaire{% endif %}</td>
+          <td><b>{{ l.engin|default:"—" }}</b>{% if l.operateur %}<br><span class="mut" style="font-size:11px">{% if l.categorie == "reparation" %}chef : {% endif %}{{ l.operateur }}{% if l.aide %}<br>{% if l.categorie == "reparation" %}équipe : {% else %}aide : {% endif %}{{ l.aide }}{% endif %}</span>{% endif %}</td>
           <td>{{ l.emplacement|default:"—" }}</td>
           <td style="font-family:monospace">{{ l.pattern|default:"—" }}</td>
-          <td style="font-size:12px">{% if l.categorie == "chargement" %}{% if l.materiau == "minerai" %}Minerai{% elif l.materiau == "sterile" %}Stérile{% endif %}{% elif l.categorie == "camion" %}→ {{ l.pelle }}{% if l.destination %} · {{ l.destination }}{% endif %}{% elif l.categorie == "tir" %}{% if l.heure %}à {{ l.heure }}{% endif %}{% if l.perimetre %} · {{ l.perimetre }}{% endif %}{% endif %}{% if l.consignes %}<br>📋 {{ l.consignes }}{% endif %}{% if l.hse %}<br><span class="vp-bad">⚠ {{ l.hse }}</span>{% endif %}</td>
+          <td style="font-size:12px">{% if l.categorie == "chargement" %}{% if l.materiau == "minerai" %}Minerai{% elif l.materiau == "sterile" %}Stérile{% endif %}{% elif l.categorie == "camion" %}→ {{ l.pelle }}{% if l.destination %} · {{ l.destination }}{% endif %}{% elif l.categorie == "tir" %}{% if l.heure %}à {{ l.heure }}{% endif %}{% if l.perimetre %} · {{ l.perimetre }}{% endif %}{% elif l.categorie == "reparation" %}<span class="vp-bad">⚠ {{ l.panne }}</span>{% if l.heure %}<br>début {{ l.heure }}{% endif %}{% if l.duree_h %} · {{ l.duree_h|floatformat:1 }} h{% endif %}{% endif %}{% if l.consignes %}<br>📋 {{ l.consignes }}{% endif %}{% if l.hse %}<br><span class="vp-bad">⚠ {{ l.hse }}</span>{% endif %}</td>
         </tr>{% endfor %}
         </tbody></table></div>
+        {% if prog.pannes %}
+        <p style="font-size:13px;margin:4px 0"><b>Pannes du poste</b></p>
+        <div class="card" style="padding:0;margin-bottom:12px"><table class="vp"><thead><tr><th>Engin</th><th>Panne</th><th>Depuis / période</th><th>Réparation</th></tr></thead><tbody>
+          {% for x in prog.pannes %}<tr><td><b>{{ x.engin }}</b></td><td>{{ x.panne }}{% if x.heures %} · {{ x.heures|floatformat:1 }} h{% endif %}</td><td>{{ x.depuis|default:"—" }}</td><td>{% if x.engin in prog.pannes_sans_reparation %}<span class="vp-bad">non programmée</span>{% else %}<span style="color:var(--ok)">programmée</span>{% endif %}</td></tr>{% endfor %}
+        </tbody></table></div>
+        {% endif %}
       {% empty %}
         <p class="vp-vide">Aucun programme de poste publié côté mine.</p>
       {% endfor %}
@@ -105,8 +111,8 @@
       <div class="card" style="padding:0;margin-bottom:12px"><table class="vp"><thead><tr><th>Foreuse</th><th>Emplacement</th><th>Pattern</th><th class="num">Prévu</th><th class="num">Réalisé</th><th>Statut</th></tr></thead><tbody>
         {% for p in d.positions %}
         <tr{% if p.type == "maintenance" %} style="opacity:.85"{% endif %}>
-          <td><b>{{ p.foreuse }}</b><br><span class="mut" style="font-size:11px">{{ p.operateur|default:"—" }}{% if p.priorite == 1 %} · <span class="vp-bad">priorité haute</span>{% endif %}</span></td>
-          <td>{% if p.type == "maintenance" %}🔧 Maintenance{% if p.maintenance %} ({{ p.maintenance }}){% endif %}{% if p.emplacement %}<br><span class="mut" style="font-size:11px">{{ p.emplacement }}</span>{% endif %}{% else %}{{ p.emplacement|default:"—" }}{% endif %}</td>
+          <td><b>{{ p.foreuse }}</b><br><span class="mut" style="font-size:11px">{{ p.operateur|default:"—" }}{% if p.aide %}<br>{% if p.type == "maintenance" %}avec {% else %}aide : {% endif %}{{ p.aide }}{% endif %}{% if p.priorite == 1 %} · <span class="vp-bad">priorité haute</span>{% endif %}</span></td>
+          <td>{% if p.type == "maintenance" %}🔧 Maintenance{% if p.maintenance %} ({{ p.maintenance }}){% endif %}{% if p.panne %}<br><span class="vp-bad" style="font-size:12px">⚠ {{ p.panne }}</span>{% endif %}{% if p.emplacement %}<br><span class="mut" style="font-size:11px">{{ p.emplacement }}</span>{% endif %}{% else %}{{ p.emplacement|default:"—" }}{% endif %}</td>
           <td style="font-family:monospace">{{ p.pattern|default:"—" }}</td>
           <td class="num">{% if p.type == "maintenance" %}{% if p.heures_estimees %}{{ p.heures_estimees|floatformat:1 }} h{% else %}—{% endif %}{% else %}{% if p.trous_prevus %}{{ p.trous_prevus }} tr.{% endif %}{% if p.metres_prevus %}<br>{{ p.metres_prevus|floatformat:0 }} m{% endif %}{% if not p.trous_prevus and not p.metres_prevus %}—{% endif %}{% endif %}</td>
           <td class="num">{% if p.realise_m is not None %}{{ p.trous_faits }} tr.<br>{{ p.realise_m|floatformat:1 }} m{% else %}—{% endif %}</td>
@@ -116,6 +122,13 @@
         {% endfor %}
       </tbody></table></div>
       {% else %}<p class="vp-vide">Aucun programme de poste publié pour ce poste : pas de positions planifiées.</p>{% endif %}
+      <h3 style="font-size:14px;margin:4px 0 6px">Pannes du poste</h3>
+      {% if d.pannes or d.en_maintenance %}
+      <div class="card" style="padding:0;margin-bottom:12px"><table class="vp"><thead><tr><th>Foreuse</th><th>Panne</th><th>Période</th><th class="num">Heures</th><th>Réparation</th></tr></thead><tbody>
+        {% for x in d.pannes %}<tr><td><b>{{ x.foreuse }}</b></td><td>{{ x.motif }}{% if x.detail %}<br><span class="mut" style="font-size:11px">{{ x.detail }}</span>{% endif %}</td><td>{% if x.debut %}{{ x.debut }}{% if x.fin %} → {{ x.fin }}{% endif %}{% else %}—{% endif %}</td><td class="num vp-bad">{{ x.heures|floatformat:1 }}</td><td>{% if x.foreuse in d.sans_reparation %}<span class="vp-bad">non programmée</span>{% else %}<span style="color:var(--ok)">programmée</span>{% endif %}</td></tr>{% endfor %}
+        {% for e in d.en_maintenance %}<tr><td><b>{{ e }}</b></td><td>État « en maintenance »</td><td>—</td><td class="num">—</td><td>{% if e in d.sans_reparation %}<span class="vp-bad">non programmée</span>{% else %}<span style="color:var(--ok)">programmée</span>{% endif %}</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% else %}<p class="vp-vide">Aucune panne saisie pour ce poste.</p>{% endif %}
       {% if d.hors_programme %}
       <p class="mut" style="font-size:12px;margin:0 0 6px">Foreuses saisies hors programme :</p>
       <div class="card" style="padding:0;margin-bottom:16px"><table class="vp"><tbody>{% for r in d.hors_programme %}<tr><td>{{ r.foreuse }}</td><td class="num">{{ r.trous }} tr.</td><td class="num">{{ r.realise_m|floatformat:1 }} m</td><td class="num {% if r.pannes_h %}vp-bad{% endif %}">pannes {{ r.pannes_h|floatformat:1 }} h</td></tr>{% endfor %}</tbody></table></div>

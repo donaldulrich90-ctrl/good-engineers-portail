@@ -1136,11 +1136,22 @@ def poste_view(request):
                     vus.add(pos.get("foreuse"))
             res["hors_programme"] = [f for f in (res.get("foreuses") or [])
                                      if f.get("postes") and f.get("foreuse") not in vus]
+            # Pannes sans tâche de maintenance dans le programme de poste.
+            en_rep = {p.get("foreuse") for p in res.get("positions") or [] if p.get("type") == "maintenance"
+                      and p.get("statut") != "skipped"}
+            res["sans_reparation"] = sorted({x.get("foreuse") for x in res.get("pannes") or []}
+                                            .union(res.get("en_maintenance") or []) - en_rep)
             forages.append({"nom": nom, "data": res})
 
     conflits = _conflits_poste(mine, forages)
     for prog in (mine or {}).get("programmes") or []:
         conflits += [dict(c, texte="Mine : " + c.get("texte", "")) for c in prog.get("conflits") or []]
+        for e in prog.get("pannes_sans_reparation") or []:
+            conflits.append({"niveau": "attention", "texte": f"Mine : {e} est en panne sans programme de réparation."})
+    for f in forages:
+        for e in f["data"].get("sans_reparation") or []:
+            conflits.append({"niveau": "attention",
+                             "texte": f"Forage : {e} ({f['nom']}) est en panne ou en maintenance sans tâche de réparation au programme."})
     conflits.sort(key=lambda c: c.get("niveau") != "critique")
 
     return render(request, "portal/poste.html", {
