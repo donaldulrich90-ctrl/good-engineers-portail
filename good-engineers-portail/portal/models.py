@@ -466,3 +466,29 @@ class Paiement(models.Model):
 
     def __str__(self):
         return f"{self.montant} — {self.facture.numero}"
+
+
+class PartagePoste(models.Model):
+    """Le foreur partage l'avancement de ses postes avec une mine cliente.
+
+    Sert quand la mine et le foreur sont DEUX entreprises différentes (ex. Orezone
+    et WAUD). Le foreur crée un code ; la mine le saisit ; à partir de là, la vue
+    du poste de la mine affiche le forage de ce foreur. Chacun peut y mettre fin.
+    Quand c'est la même entreprise (modules Forage + Mine), aucun partage n'est utile.
+    """
+
+    foreur = models.ForeignKey(Entreprise, on_delete=models.CASCADE, related_name="partages_donnes")
+    mine = models.ForeignKey(Entreprise, on_delete=models.CASCADE, null=True, blank=True,
+                             related_name="partages_recus")
+    code = models.CharField("code de partage", max_length=20, unique=True)
+    actif = models.BooleanField("actif", default=True)
+    cree_le = models.DateTimeField("créé le", auto_now_add=True)
+    accepte_le = models.DateTimeField("accepté le", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "partage d'avancement du poste"
+        verbose_name_plural = "partages d'avancement du poste"
+        ordering = ["-cree_le"]
+
+    def __str__(self):
+        return f"{self.foreur} → {self.mine or '(en attente)'}"

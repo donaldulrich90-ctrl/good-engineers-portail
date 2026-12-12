@@ -6,7 +6,7 @@ désactive aussi l'entreprise dans l'application concernée (voir signaux).
 """
 from django.contrib import admin
 
-from .models import Entreprise, JetonConsomme, Profil
+from .models import Entreprise, JetonConsomme, PartagePoste, Profil
 
 
 class ProfilInline(admin.StackedInline):
@@ -52,3 +52,10 @@ class JetonConsommeAdmin(admin.ModelAdmin):
     list_filter = ("module",)
     search_fields = ("jti", "username")
     readonly_fields = ("jti", "module", "username", "emis_le")
+
+
+@admin.register(PartagePoste)
+class PartagePosteAdmin(admin.ModelAdmin):
+    list_display = ("code", "foreur", "mine", "actif", "cree_le", "accepte_le")
+    list_filter = ("actif",)
+    search_fields = ("code", "foreur__nom", "mine__nom")

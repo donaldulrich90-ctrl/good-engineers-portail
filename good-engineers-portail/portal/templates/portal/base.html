@@ -45,7 +45,8 @@
       {% if user.is_authenticated %}
         <a href="{% url 'dashboard' %}">Accueil</a> ·
         <a href="{% url 'rapport' %}">Rapport</a> ·
-        <a href="{% url 'suivi_plan' %}">Suivi du plan</a> · 
+        <a href="{% url 'suivi_plan' %}">Suivi du plan</a> ·
+        <a href="{% url 'poste' %}">Vue du poste</a> ·
         <a href="{% url 'besoins' %}">Expressions de besoin</a> ·
         <a href="{% url 'soustraitants' %}">Sous-traitants</a> ·
         <a href="{% url 'personnel' %}">Personnel</a> ·

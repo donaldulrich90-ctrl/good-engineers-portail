@@ -1,0 +1,105 @@
+{% extends "portal/base.html" %}
+{% block titre %}Vue du poste — {{ entreprise.nom }}{% endblock %}
+{% block contenu %}
+<style>
+  .vp-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;border-bottom:3px solid var(--acc);padding-bottom:14px;margin-bottom:18px}
+  .vp-head h1{margin:0;font-size:24px}
+  .vp-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .vp-form input,.vp-form select{padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:inherit}
+  .vp-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  .vp-col h2{font-size:18px;margin:0 0 12px;padding-left:10px;border-left:4px solid var(--acc)}
+  .vp-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+  .vp-kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .vp-kpi .lab{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+  .vp-kpi .val{font-size:21px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+  .vp-bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px}
+  .vp-bar > span{display:block;height:100%;background:var(--acc)}
+  table.vp{width:100%;border-collapse:collapse;font-size:13px}
+  table.vp th,table.vp td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left}
+  table.vp .num{text-align:right;font-variant-numeric:tabular-nums}
+  .vp-vide{color:var(--mut);font-size:14px}
+  .vp-bad{color:#d9534f}
+  .vp-code{font-family:monospace;font-size:15px;font-weight:700;letter-spacing:.06em}
+  @media(max-width:900px){.vp-grid{grid-template-columns:1fr}}
+</style>
+
+<div class="vp-head">
+  <div><h1>Vue du poste</h1><div class="mut">{{ entreprise.nom }} · mine et forage côte à côte</div></div>
+  <form class="vp-form" method="get">
+    <input type="date" name="date" value="{{ jour }}">
+    <select name="poste">{% for k, v in postes.items %}<option value="{{ k }}" {% if k == poste %}selected{% endif %}>Poste de {{ v|lower }}</option>{% endfor %}</select>
+    <button type="submit">Afficher</button>
+  </form>
+</div>
+
+{% for e in erreurs %}<p style="color:#e0794a;font-size:13px">⚠ {{ e }}</p>{% endfor %}
+{% if message %}<p style="color:#e0794a;font-size:13px">⚠ {{ message }}</p>{% endif %}
+
+<div class="vp-grid">
+  <section class="vp-col">
+    <h2>Côté mine (chargement / transport)</h2>
+    {% if mine %}
+      <div class="vp-kpis">
+        <div class="vp-kpi"><div class="lab">Tonnage du poste</div><div class="val" style="color:var(--acc)">{{ mine.totaux.total_t|floatformat:0 }} t</div><div class="mut" style="font-size:11px">{{ mine.totaux.voyages|floatformat:0 }} voyages</div></div>
+        <div class="vp-kpi"><div class="lab">Minerai / stérile</div><div class="val">{{ mine.totaux.minerai_t|floatformat:0 }} / {{ mine.totaux.sterile_t|floatformat:0 }}</div><div class="mut" style="font-size:11px">{% if mine.totaux.ratio is not None %}Ratio {{ mine.totaux.ratio }}{% else %}—{% endif %}{% if mine.totaux.teneur is not None %} · teneur {{ mine.totaux.teneur }} g/t{% endif %}</div></div>
+        <div class="vp-kpi"><div class="lab">Arrêts</div><div class="val {% if mine.totaux.pannes_h %}vp-bad{% endif %}">{{ mine.totaux.arrets_h|floatformat:1 }} h</div><div class="mut" style="font-size:11px">dont pannes {{ mine.totaux.pannes_h|floatformat:1 }} h · {{ mine.totaux.engins_actifs }} engin(s)</div></div>
+      </div>
+      {% if mine.plan_jour.minerai_t is not None or mine.plan_jour.sterile_t is not None %}
+        <p class="mut" style="font-size:12px;margin:0 0 10px">Plan du jour (tous postes, plan mensuel ÷ jours du mois) : minerai {{ mine.plan_jour.minerai_t|default:"—" }} t · stérile {{ mine.plan_jour.sterile_t|default:"—" }} t</p>
+      {% endif %}
+      {% if mine.totaux.evenements_securite %}<p class="vp-bad" style="font-size:13px">⚠ {{ mine.totaux.evenements_securite }} événement(s) sécurité ce jour.</p>{% endif %}
+      {% if mine.engins %}
+      <div class="card" style="padding:0"><table class="vp"><thead><tr><th>Engin</th><th class="num">Voyages</th><th class="num">Minerai t</th><th class="num">Stérile t</th><th class="num">Total t</th></tr></thead><tbody>
+        {% for e in mine.engins %}<tr><td>{{ e.engin }}</td><td class="num">{{ e.voyages|floatformat:0 }}</td><td class="num">{{ e.minerai_t|floatformat:0 }}</td><td class="num">{{ e.sterile_t|floatformat:0 }}</td><td class="num">{{ e.total_t|floatformat:0 }}</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% else %}<p class="vp-vide">Aucun voyage saisi pour ce poste.</p>{% endif %}
+      {% if mine.arrets %}
+      <h3 style="font-size:14px;margin:14px 0 6px">Arrêts</h3>
+      <div class="card" style="padding:0"><table class="vp"><tbody>{% for a in mine.arrets %}<tr><td>{{ a.engin }}</td><td>{{ a.type }}</td><td class="num">{{ a.heures|floatformat:1 }} h</td></tr>{% endfor %}</tbody></table></div>
+      {% endif %}
+    {% elif entreprise.module_mine %}
+      <p class="vp-vide">Données mine indisponibles.</p>
+    {% else %}
+      <p class="vp-vide">Ce compte n'a pas le module Mine.</p>
+    {% endif %}
+  </section>
+
+  <section class="vp-col">
+    <h2>Côté forage</h2>
+    {% for f in forages %}{% with d=f.data %}
+      {% if forages|length > 1 %}<h3 style="font-size:15px;margin:6px 0 8px">{{ f.nom }}</h3>{% endif %}
+      <div class="vp-kpis">
+        <div class="vp-kpi"><div class="lab">Mètres forés</div><div class="val" style="color:var(--acc)">{{ d.totaux.realise_m|floatformat:1 }} m</div>
+          {% if d.totaux.objectif_m %}<div class="mut" style="font-size:11px">objectif programme {{ d.totaux.objectif_m|floatformat:0 }} m · {{ d.pct }} %</div><div class="vp-bar"><span style="width:{% if d.pct > 100 %}100{% else %}{{ d.pct }}{% endif %}%"></span></div>{% else %}<div class="mut" style="font-size:11px">pas d'objectif de programme</div>{% endif %}</div>
+        <div class="vp-kpi"><div class="lab">Trous</div><div class="val">{{ d.totaux.trous }}</div><div class="mut" style="font-size:11px">{{ d.totaux.foreuses_actives }} foreuse(s) · {{ d.totaux.postes_saisis }} saisie(s)</div></div>
+        <div class="vp-kpi"><div class="lab">Pannes / attentes</div><div class="val {% if d.totaux.pannes_h %}vp-bad{% endif %}">{{ d.totaux.pannes_h|floatformat:1 }} / {{ d.totaux.attentes_h|floatformat:1 }} h</div>
+          <div class="mut" style="font-size:11px">{% if d.taches.total %}Tâches {{ d.taches.terminees }}/{{ d.taches.total }} terminées{% else %}Aucun programme de poste{% endif %}</div></div>
+      </div>
+      {% if d.foreuses %}
+      <div class="card" style="padding:0;margin-bottom:16px"><table class="vp"><thead><tr><th>Foreuse</th><th>Opérateur</th><th class="num">Objectif m</th><th class="num">Réalisé m</th><th class="num">Trous</th><th class="num">Pannes h</th><th>Tâche</th></tr></thead><tbody>
+        {% for r in d.foreuses %}<tr><td>{{ r.foreuse }}</td><td>{{ r.operateur|default:"—" }}</td><td class="num">{% if r.objectif_m %}{{ r.objectif_m|floatformat:0 }}{% else %}—{% endif %}</td><td class="num">{{ r.realise_m|floatformat:1 }}</td><td class="num">{{ r.trous }}</td><td class="num {% if r.pannes_h %}vp-bad{% endif %}">{{ r.pannes_h|floatformat:1 }}</td><td>{{ r.tache|default:"—" }}</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% else %}<p class="vp-vide">Aucune saisie ni programme pour ce poste.</p>{% endif %}
+    {% endwith %}{% empty %}
+      <p class="vp-vide">{% if a_forage %}Données forage indisponibles.{% else %}Aucun forage relié : ni module Forage sur ce compte, ni foreur qui partage son avancement.{% endif %}</p>
+    {% endfor %}
+  </section>
+</div>
+
+<div class="card" style="margin-top:26px">
+  <h2 style="font-size:16px;margin:0 0 8px">Partage avec une autre entreprise</h2>
+  <p class="mut" style="font-size:13px;margin:0 0 12px">Quand la mine et le foreur sont deux entreprises différentes : le foreur crée un code et le transmet à la mine ; la mine le saisit ici. L'un ou l'autre peut arrêter le partage à tout moment.</p>
+  {% if partages_donnes %}<p style="font-size:13px;margin:4px 0"><b>Nos codes (foreur)</b></p>
+    <table class="vp"><tbody>{% for p in partages_donnes %}<tr><td class="vp-code">{{ p.code }}</td><td>{% if p.mine %}Mine : {{ p.mine.nom }}{% else %}<span class="mut">en attente d'acceptation</span>{% endif %}</td><td>{% if p.actif %}actif{% else %}<span class="mut">arrêté</span>{% endif %}</td>
+      <td>{% if est_admin and p.actif %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="arreter"><input type="hidden" name="id" value="{{ p.id }}"><button type="submit">Arrêter</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  {% if partages_recus %}<p style="font-size:13px;margin:12px 0 4px"><b>Foreurs qui partagent avec nous</b></p>
+    <table class="vp"><tbody>{% for p in partages_recus %}<tr><td>{{ p.foreur.nom }}</td><td>{% if p.actif %}actif{% else %}<span class="mut">arrêté</span>{% endif %}</td>
+      <td>{% if est_admin and p.actif %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="arreter"><input type="hidden" name="id" value="{{ p.id }}"><button type="submit">Arrêter</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  {% if est_admin %}
+  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:14px">
+    {% if a_forage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="creer"><button type="submit">Créer un code de partage (foreur)</button></form>{% endif %}
+    <form method="post" class="vp-form">{% csrf_token %}<input type="hidden" name="action" value="accepter"><input name="code" placeholder="GE-XXXXXXXX" required><button type="submit">Accepter un code (mine)</button></form>
+  </div>
+  {% else %}<p class="mut" style="font-size:12px">Seul l'administrateur du compte peut créer, accepter ou arrêter un partage.</p>{% endif %}
+</div>
+{% endblock %}

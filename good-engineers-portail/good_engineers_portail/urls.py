@@ -16,6 +16,7 @@ urlpatterns = [
     # Rapport consolidé.
     path("rapport/", views.rapport_view, name="rapport"),
     path("suivi-plan/", views.suivi_plan_view, name="suivi_plan"),
+    path("poste/", views.poste_view, name="poste"),
     path("besoins/", views.besoins_view, name="besoins"),
     path("soustraitants/", views.soustraitants_view, name="soustraitants"),
     path("rapport/export.xlsx", views.rapport_export_xlsx, name="rapport_export_xlsx"),
