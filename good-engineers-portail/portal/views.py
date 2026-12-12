@@ -996,6 +996,46 @@ def suivi_plan_view(request):
 _POSTES = {"day": "Jour", "night": "Nuit"}
 
 
+def _cle_pattern(v):
+    return "".join(str(v or "").upper().split())
+
+
+def _cle_lieu(v):
+    return " ".join(str(v or "").lower().split())
+
+
+def _conflits_poste(mine, forages):
+    """Compare les positions des foreuses au programme de la mine (même poste).
+
+    critique  : une foreuse est sur un pattern prévu au tir ;
+    critique  : une foreuse et une pelle/un engin auxiliaire sont sur le même pattern ;
+    attention : une foreuse et une pelle sont sur le même emplacement (gradin / front).
+    Seuls les programmes publiés et les affectations non annulées sont comparés.
+    """
+    lignes = []
+    for prog in (mine or {}).get("programmes") or []:
+        lignes += [l for l in prog.get("lignes") or [] if l.get("statut") != "annule"]
+    out = []
+    for f in forages:
+        for pos in f["data"].get("positions") or []:
+            if pos.get("type") != "forage" or pos.get("statut") in ("done", "skipped"):
+                continue
+            pat, lieu = _cle_pattern(pos.get("pattern")), _cle_lieu(pos.get("emplacement"))
+            qui = f"{pos.get('foreuse')} ({f['nom']})"
+            for l in lignes:
+                lpat, llieu = _cle_pattern(l.get("pattern")), _cle_lieu(l.get("emplacement"))
+                if l.get("categorie") == "tir" and pat and pat == lpat:
+                    out.append({"niveau": "critique", "texte": f"{qui} est positionnée sur le pattern {pos.get('pattern')}, "
+                                f"prévu au tir{(' à ' + l['heure']) if l.get('heure') else ''} pendant ce poste."})
+                elif l.get("categorie") in ("chargement", "auxiliaire") and pat and pat == lpat:
+                    out.append({"niveau": "critique", "texte": f"{qui} et {l.get('engin')} sont prévues sur le même pattern "
+                                f"{pos.get('pattern')}."})
+                elif l.get("categorie") == "chargement" and lieu and lieu == llieu:
+                    out.append({"niveau": "attention", "texte": f"{qui} et la pelle {l.get('engin')} travaillent au même endroit "
+                                f"({pos.get('emplacement')})."})
+    return out
+
+
 def _code_partage():
     import secrets
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1098,7 +1138,13 @@ def poste_view(request):
                                      if f.get("postes") and f.get("foreuse") not in vus]
             forages.append({"nom": nom, "data": res})
 
+    conflits = _conflits_poste(mine, forages)
+    for prog in (mine or {}).get("programmes") or []:
+        conflits += [dict(c, texte="Mine : " + c.get("texte", "")) for c in prog.get("conflits") or []]
+    conflits.sort(key=lambda c: c.get("niveau") != "critique")
+
     return render(request, "portal/poste.html", {
+        "conflits": conflits,
         "entreprise": ent,
         "jour": jour,
         "poste": poste,
