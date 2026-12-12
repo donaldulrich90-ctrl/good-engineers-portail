@@ -215,3 +215,30 @@ def _post_state(url, body, label):
     except Exception as e:  # noqa: BLE001
         # Non bloquant : le SSO refuse déjà l'accès à un module décoché.
         log.warning("Propagation état %s KO (%s): %s", label, body, e)
+
+
+# --------------------------------------------------------------------------
+# Vue du poste (direction) : avancement d'un poste côté mine et côté forage
+# --------------------------------------------------------------------------
+def fetch_forage_poste(enterprise_id, jour, poste):
+    url = f"{settings.FORAGE_BASE_URL}/api/service/poste"
+    params = {"enterpriseId": enterprise_id, "date": jour, "shift": poste}
+    try:
+        r = requests.get(url, params=params, headers=_HEADERS, timeout=settings.METRICS_HTTP_TIMEOUT)
+        r.raise_for_status()
+        return r.json(), None
+    except Exception as e:  # noqa: BLE001
+        log.warning("Forage poste KO: %s", e)
+        return None, str(e)
+
+
+def fetch_mine_poste(tenant_id, jour, poste):
+    url = f"{settings.MINE_BASE_URL}/api/service/poste/"
+    params = {"tenant": tenant_id, "date": jour, "poste": poste}
+    try:
+        r = requests.get(url, params=params, headers=_HEADERS, timeout=settings.METRICS_HTTP_TIMEOUT)
+        r.raise_for_status()
+        return r.json(), None
+    except Exception as e:  # noqa: BLE001
+        log.warning("Mine poste KO: %s", e)
+        return None, str(e)

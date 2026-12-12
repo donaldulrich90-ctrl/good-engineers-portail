@@ -23,7 +23,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from .models import (Employe, Entreprise, Facture, FactureLigne, JetonConsomme,
-                     ModuleTarif, Paiement, Pointage, Profil)
+                     ModuleTarif, Paiement, PartagePoste, Pointage, Profil)
 from .services import (
     creer_entreprise_forage,
     creer_entreprise_mine,
@@ -32,10 +32,12 @@ from .services import (
     fetch_forage_besoins,
     fetch_forage_metrics,
     fetch_forage_plan,
+    fetch_forage_poste,
     fetch_forage_soustraitants,
     fetch_mine_besoins,
     fetch_mine_metrics,
     fetch_mine_plan,
+    fetch_mine_poste,
     fetch_mine_soustraitants,
 )
 from .sso import mint_token
@@ -985,6 +987,118 @@ def suivi_plan_view(request):
         "forage_chart_json": json.dumps(forage_prog["chart"]) if forage_prog else "null",
         "mine_chart_json": json.dumps(mine_prog["chart"]) if mine_prog else "null",
         "erreurs": erreurs,
+    })
+
+
+# ===========================================================================
+# VUE DU POSTE (direction) : mine et forage côte à côte pour un même poste
+# ===========================================================================
+_POSTES = {"day": "Jour", "night": "Nuit"}
+
+
+def _code_partage():
+    import secrets
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    while True:
+        code = "GE-" + "".join(secrets.choice(alphabet) for _ in range(8))
+        if not PartagePoste.objects.filter(code=code).exists():
+            return code
+
+
+def _gerer_partage(request, ent, profil):
+    """Actions du formulaire de partage (réservées à l'administrateur du compte)."""
+    from django.utils import timezone
+    if profil.role_portail != "admin":
+        return "Seul l'administrateur du compte peut gérer les partages."
+    action = request.POST.get("action")
+    if action == "creer":
+        if not (ent.module_forage and ent.forage_enterprise_id is not None):
+            return "Il faut le module Forage pour partager l'avancement du forage."
+        PartagePoste.objects.create(foreur=ent, code=_code_partage())
+        return None
+    if action == "accepter":
+        code = (request.POST.get("code") or "").strip().upper()
+        part = PartagePoste.objects.filter(code=code, actif=True).first()
+        if part is None:
+            return "Code inconnu ou désactivé."
+        if part.foreur_id == ent.id:
+            return "Ce code est le vôtre : donnez-le à la mine cliente."
+        if part.mine_id and part.mine_id != ent.id:
+            return "Ce code a déjà été utilisé par une autre entreprise."
+        part.mine = ent
+        part.accepte_le = timezone.now()
+        part.save(update_fields=["mine", "accepte_le"])
+        return None
+    if action == "arreter":
+        part = PartagePoste.objects.filter(id=request.POST.get("id")).first()
+        if part and (part.foreur_id == ent.id or part.mine_id == ent.id):
+            part.actif = False
+            part.save(update_fields=["actif"])
+            return None
+        return "Partage introuvable."
+    return "Action inconnue."
+
+
+@login_required
+def poste_view(request):
+    profil = _profil(request)
+    if profil is None:
+        return render(request, "portal/sans_entreprise.html", status=200)
+    ent = profil.entreprise
+
+    message = None
+    if request.method == "POST":
+        message = _gerer_partage(request, ent, profil)
+        if message is None:
+            return redirect(f"{reverse('poste')}?{request.GET.urlencode()}")
+
+    jour = request.GET.get("date") or date.today().isoformat()
+    try:
+        date.fromisoformat(jour)
+    except ValueError:
+        jour = date.today().isoformat()
+    poste = request.GET.get("poste") if request.GET.get("poste") in _POSTES else "day"
+
+    erreurs = []
+    mine = None
+    if ent.module_mine and ent.mine_tenant_id:
+        mine, err = fetch_mine_poste(ent.mine_tenant_id, jour, poste)
+        if err:
+            erreurs.append(f"Mine : {err}")
+
+    # Forage : celui de l'entreprise elle-même, plus celui des foreurs qui
+    # partagent leur avancement avec elle (entreprises différentes).
+    forages = []
+    sources = []
+    if ent.module_forage and ent.forage_enterprise_id is not None:
+        sources.append((ent.nom, ent.forage_enterprise_id))
+    for part in PartagePoste.objects.filter(mine=ent, actif=True).select_related("foreur"):
+        f = part.foreur
+        if f.module_forage and f.forage_enterprise_id is not None and f.id != ent.id:
+            sources.append((f.nom, f.forage_enterprise_id))
+    for nom, eid in sources:
+        res, err = fetch_forage_poste(eid, jour, poste)
+        if err:
+            erreurs.append(f"Forage ({nom}) : {err}")
+        elif res:
+            t = res.get("totaux") or {}
+            obj = t.get("objectif_m") or 0
+            res["pct"] = round(100 * (t.get("realise_m") or 0) / obj) if obj else None
+            forages.append({"nom": nom, "data": res})
+
+    return render(request, "portal/poste.html", {
+        "entreprise": ent,
+        "jour": jour,
+        "poste": poste,
+        "postes": _POSTES,
+        "mine": mine,
+        "forages": forages,
+        "erreurs": erreurs,
+        "message": message,
+        "est_admin": profil.role_portail == "admin",
+        "partages_donnes": PartagePoste.objects.filter(foreur=ent).select_related("mine"),
+        "partages_recus": PartagePoste.objects.filter(mine=ent).select_related("foreur"),
+        "a_forage": ent.module_forage and ent.forage_enterprise_id is not None,
     })
 
 
