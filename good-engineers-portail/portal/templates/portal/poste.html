@@ -75,11 +75,26 @@
         <div class="vp-kpi"><div class="lab">Pannes / attentes</div><div class="val {% if d.totaux.pannes_h %}vp-bad{% endif %}">{{ d.totaux.pannes_h|floatformat:1 }} / {{ d.totaux.attentes_h|floatformat:1 }} h</div>
           <div class="mut" style="font-size:11px">{% if d.taches.total %}Tâches {{ d.taches.terminees }}/{{ d.taches.total }} terminées{% else %}Aucun programme de poste{% endif %}</div></div>
       </div>
-      {% if d.foreuses %}
-      <div class="card" style="padding:0;margin-bottom:16px"><table class="vp"><thead><tr><th>Foreuse</th><th>Opérateur</th><th class="num">Objectif m</th><th class="num">Réalisé m</th><th class="num">Trous</th><th class="num">Pannes h</th><th>Tâche</th></tr></thead><tbody>
-        {% for r in d.foreuses %}<tr><td>{{ r.foreuse }}</td><td>{{ r.operateur|default:"—" }}</td><td class="num">{% if r.objectif_m %}{{ r.objectif_m|floatformat:0 }}{% else %}—{% endif %}</td><td class="num">{{ r.realise_m|floatformat:1 }}</td><td class="num">{{ r.trous }}</td><td class="num {% if r.pannes_h %}vp-bad{% endif %}">{{ r.pannes_h|floatformat:1 }}</td><td>{{ r.tache|default:"—" }}</td></tr>{% endfor %}
+      <h3 style="font-size:14px;margin:4px 0 6px">Planning de positionnement</h3>
+      {% if d.positions %}
+      <div class="card" style="padding:0;margin-bottom:12px"><table class="vp"><thead><tr><th>Foreuse</th><th>Emplacement</th><th>Pattern</th><th class="num">Prévu</th><th class="num">Réalisé</th><th>Statut</th></tr></thead><tbody>
+        {% for p in d.positions %}
+        <tr{% if p.type == "maintenance" %} style="opacity:.85"{% endif %}>
+          <td><b>{{ p.foreuse }}</b><br><span class="mut" style="font-size:11px">{{ p.operateur|default:"—" }}{% if p.priorite == 1 %} · <span class="vp-bad">priorité haute</span>{% endif %}</span></td>
+          <td>{% if p.type == "maintenance" %}🔧 Maintenance{% if p.maintenance %} ({{ p.maintenance }}){% endif %}{% if p.emplacement %}<br><span class="mut" style="font-size:11px">{{ p.emplacement }}</span>{% endif %}{% else %}{{ p.emplacement|default:"—" }}{% endif %}</td>
+          <td style="font-family:monospace">{{ p.pattern|default:"—" }}</td>
+          <td class="num">{% if p.type == "maintenance" %}{% if p.heures_estimees %}{{ p.heures_estimees|floatformat:1 }} h{% else %}—{% endif %}{% else %}{% if p.trous_prevus %}{{ p.trous_prevus }} tr.{% endif %}{% if p.metres_prevus %}<br>{{ p.metres_prevus|floatformat:0 }} m{% endif %}{% if not p.trous_prevus and not p.metres_prevus %}—{% endif %}{% endif %}</td>
+          <td class="num">{% if p.realise_m is not None %}{{ p.trous_faits }} tr.<br>{{ p.realise_m|floatformat:1 }} m{% else %}—{% endif %}</td>
+          <td>{% if p.statut == "done" %}<span class="sp-ok" style="color:var(--ok)">terminée</span>{% elif p.statut == "in_progress" %}en cours{% elif p.statut == "skipped" %}<span class="mut">sautée</span>{% else %}à faire{% endif %}</td>
+        </tr>
+        {% if p.consignes or p.hse %}<tr><td></td><td colspan="5" style="font-size:12px;padding-top:0">{% if p.consignes %}📋 {{ p.consignes }}{% endif %}{% if p.consignes and p.hse %}<br>{% endif %}{% if p.hse %}<span class="vp-bad">⚠ HSE : {{ p.hse }}</span>{% endif %}</td></tr>{% endif %}
+        {% endfor %}
       </tbody></table></div>
-      {% else %}<p class="vp-vide">Aucune saisie ni programme pour ce poste.</p>{% endif %}
+      {% else %}<p class="vp-vide">Aucun programme de poste publié pour ce poste : pas de positions planifiées.</p>{% endif %}
+      {% if d.hors_programme %}
+      <p class="mut" style="font-size:12px;margin:0 0 6px">Foreuses saisies hors programme :</p>
+      <div class="card" style="padding:0;margin-bottom:16px"><table class="vp"><tbody>{% for r in d.hors_programme %}<tr><td>{{ r.foreuse }}</td><td class="num">{{ r.trous }} tr.</td><td class="num">{{ r.realise_m|floatformat:1 }} m</td><td class="num {% if r.pannes_h %}vp-bad{% endif %}">pannes {{ r.pannes_h|floatformat:1 }} h</td></tr>{% endfor %}</tbody></table></div>
+      {% endif %}
     {% endwith %}{% empty %}
       <p class="vp-vide">{% if a_forage %}Données forage indisponibles.{% else %}Aucun forage relié : ni module Forage sur ce compte, ni foreur qui partage son avancement.{% endif %}</p>
     {% endfor %}

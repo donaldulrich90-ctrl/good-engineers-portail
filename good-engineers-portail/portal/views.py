@@ -1084,6 +1084,18 @@ def poste_view(request):
             t = res.get("totaux") or {}
             obj = t.get("objectif_m") or 0
             res["pct"] = round(100 * (t.get("realise_m") or 0) / obj) if obj else None
+            # Rattache le réalisé (saisie journalière) à chaque position planifiée.
+            reel = {f.get("foreuse"): f for f in (res.get("foreuses") or [])}
+            vus = set()
+            for pos in res.get("positions") or []:
+                f = reel.get(pos.get("foreuse")) or {}
+                premier = pos.get("type") == "forage" and pos.get("foreuse") not in vus
+                pos["realise_m"] = f.get("realise_m") if premier else None
+                pos["trous_faits"] = f.get("trous") if premier else None
+                if pos.get("type") == "forage":
+                    vus.add(pos.get("foreuse"))
+            res["hors_programme"] = [f for f in (res.get("foreuses") or [])
+                                     if f.get("postes") and f.get("foreuse") not in vus]
             forages.append({"nom": nom, "data": res})
 
     return render(request, "portal/poste.html", {
