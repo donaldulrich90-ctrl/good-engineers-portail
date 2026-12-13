@@ -78,8 +78,37 @@
     <div class="toggles">
       <label><input type="checkbox" name="module_forage" {% if ent.module_forage %}checked{% endif %}> Module Forage</label>
       <label><input type="checkbox" name="module_mine" {% if ent.module_mine %}checked{% endif %}> Module Mine</label>
+      <label><input type="checkbox" name="module_prestart" {% if ent.module_prestart %}checked{% endif %}> Module Prestart</label>
       <label><input type="checkbox" name="active" {% if ent.active or not ent %}checked{% endif %}> Entreprise active</label>
     </div>
+  </div>
+
+  <div class="sect">
+    <h3>Forfait Prestart</h3>
+    <p class="hint">Fiches pré-démarrage des engins, sur les téléphones des opérateurs. Le Prestart bloque au-delà des quantités souscrites. Après la date de fin (ou si le module est décoché) : 7 jours de grâce avec avertissement, puis blocage. Rien n'est effacé.</p>
+    <div class="form-grid">
+      <div><label for="prestart_max_engins">Engins</label>
+        <input id="prestart_max_engins" name="prestart_max_engins" type="number" min="0" step="1" value="{{ ent.prestart_max_engins|default:0 }}"></div>
+      <div><label for="prestart_max_telephones">Téléphones des opérateurs</label>
+        <input id="prestart_max_telephones" name="prestart_max_telephones" type="number" min="0" step="1" value="{{ ent.prestart_max_telephones|default:0 }}"></div>
+      <div><label for="prestart_max_sites">Sites</label>
+        <input id="prestart_max_sites" name="prestart_max_sites" type="number" min="0" step="1" value="{{ ent.prestart_max_sites|default:0 }}"></div>
+      <div><label for="prestart_fin">Fin de l'abonnement (vide = sans fin)</label>
+        <input id="prestart_fin" name="prestart_fin" type="date" value="{{ ent.prestart_fin|date:'Y-m-d' }}"></div>
+    </div>
+    {% if usage_prestart %}
+    <p class="hint" style="margin:12px 0 0">
+      Utilisé : <strong>{{ usage_prestart.engins }} / {{ usage_prestart.limites.engins }}</strong> engins ·
+      <strong>{{ usage_prestart.telephones }} / {{ usage_prestart.limites.telephones }}</strong> téléphones ·
+      <strong>{{ usage_prestart.sites }} / {{ usage_prestart.limites.sites }}</strong> sites ·
+      {{ usage_prestart.fiches_mois }} fiche{{ usage_prestart.fiches_mois|pluralize }} ce mois ·
+      {% if usage_prestart.abonnement.etat == "actif" %}abonnement actif
+      {% elif usage_prestart.abonnement.etat == "grace" %}<span style="color:#e0794a">en grâce jusqu'au {{ usage_prestart.abonnement.jusquau }}</span>
+      {% else %}<span style="color:#e0794a">bloqué</span>{% endif %}
+    </p>
+    {% elif ent.module_prestart %}
+    <p class="hint" style="margin:12px 0 0">Utilisation non disponible : le Prestart ne répond pas.</p>
+    {% endif %}
   </div>
 
   <div class="sect">
@@ -90,12 +119,13 @@
         <input id="forage_enterprise_id" name="forage_enterprise_id" value="{{ ent.forage_enterprise_id|default:'' }}" placeholder="vide = créé automatiquement"></div>
       <div><label for="mine_tenant_id">tenant côté Mine</label>
         <input id="mine_tenant_id" name="mine_tenant_id" value="{{ ent.mine_tenant_id|default:'' }}" placeholder="vide = créé automatiquement"></div>
+      {% if ent.prestart_tenant_id %}<div class="full"><label>entreprise côté Prestart</label><span class="mut">{{ ent.prestart_tenant_id }} (créée automatiquement)</span></div>{% endif %}
     </div>
   </div>
 
   <div class="sect">
     <h3>Logo</h3>
-    <p class="hint">Affiché sur la page d'accueil de l'entreprise (PNG, JPG, GIF ou WEBP, max 2 Mo).</p>
+    <p class="hint">Affiché sur la page d'accueil de l'entreprise (PNG, JPG, GIF ou WEBP, max 2 Mo). Dans le Prestart, il devient le logo principal de l'appli et son icône sur les téléphones.</p>
     {% if ent.logo %}
     <div class="logo-prev"><img src="{{ ent.logo }}" alt="{{ ent.nom }}" style="max-height:70px;max-width:200px;object-fit:contain;display:block"></div>
     <label style="display:flex;align-items:center;gap:8px;margin:0 0 8px"><input type="checkbox" name="logo_supprimer" style="width:auto"> Supprimer le logo actuel</label>

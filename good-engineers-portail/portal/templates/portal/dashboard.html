@@ -10,7 +10,7 @@
       <div>
       <h2 style="margin:0">{{ entreprise.nom }}</h2>
       <p class="mut" style="font-size:14px;margin:4px 0 0">
-        {% if est_suite %}Votre espace intégré — Forage + Mine
+        {% if est_suite %}Votre espace intégré — Forage + Mine{% if a_prestart %} + Prestart{% endif %}
         {% else %}Votre espace {{ offre_label }}{% endif %}
       </p>
       </div>
@@ -22,7 +22,7 @@
   </p>
 </div>
 
-<h3>{% if est_suite %}Vos deux modules{% else %}Votre module{% endif %}</h3>
+<h3>{% if nb_modules > 1 %}Vos modules{% else %}Votre module{% endif %}</h3>
 <div class="grid">
   {% for m in modules %}{% if m.actif %}
   <div class="card">
@@ -30,6 +30,7 @@
       <strong style="font-size:16px">{{ m.label }}</strong>
       <span class="pill ok">actif</span>
     </div>
+    {% if m.cle == "prestart" %}<p class="mut" style="font-size:13px;margin:8px 0 0">Fiches pré-démarrage de vos engins : téléphones des opérateurs, défauts à traiter, engins, sites et codes d'activation.</p>{% endif %}
     <p style="margin:14px 0 0">
       {% if m.accessible %}
         <a class="btn primaire" href="{% url 'go_module' m.cle %}">Ouvrir {{ m.label }}</a>
@@ -41,6 +42,7 @@
   {% endif %}{% endfor %}
 </div>
 
+{% if a_rapport %}
 <div class="card" style="margin-top:18px">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
     <div>
@@ -53,6 +55,7 @@
     <a class="btn" href="{% url 'rapport' %}">Ouvrir le rapport</a>
   </div>
 </div>
+{% endif %}
 
 {% if est_suite %}
 <p class="mut" style="font-size:13px;margin-top:14px">

@@ -12,6 +12,7 @@
     {% if ent.module_forage %}Forage (id {{ ent.forage_enterprise_id }}){% endif %}
     {% if ent.module_forage and ent.module_mine %} · {% endif %}
     {% if ent.module_mine %}Mine (tenant {{ ent.mine_tenant_id }}){% endif %}
+    {% if ent.module_prestart %}{% if ent.module_forage or ent.module_mine %} · {% endif %}Prestart ({{ ent.prestart_max_engins }} engins, {{ ent.prestart_max_telephones }} téléphones, {{ ent.prestart_max_sites }} site{{ ent.prestart_max_sites|pluralize }}{% if ent.prestart_fin %}, jusqu'au {{ ent.prestart_fin|date:"d/m/Y" }}{% endif %}){% endif %}
     · <a href="{% url 'gestion_client_edit' ent.pk %}">modifier</a>
   </p>
   {% if erreur %}<p class="err">{{ erreur }}</p>{% endif %}
@@ -51,6 +52,8 @@
   <p class="mut" style="font-size:13px;margin:4px 0 10px">
     Un seul identifiant et un seul mot de passe. Le compte est créé d'un geste
     dans le portail{% if ent.module_forage %} et dans Forage{% endif %}{% if ent.module_mine %} et dans la Mine{% endif %}.
+    {% if ent.module_prestart %}Chaque compte ouvre aussi l'espace chef du Prestart depuis le portail (sans autre mot de passe) ;
+    l'administrateur du compte client y enregistre les engins, les sites et leurs codes d'activation.{% endif %}
   </p>
   <form method="post" style="margin-top:8px">
     {% csrf_token %}

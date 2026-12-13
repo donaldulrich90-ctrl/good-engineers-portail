@@ -176,6 +176,83 @@ def creer_entreprise_mine(nom, slug, type_mine=""):
         return None, str(e)
 
 
+# --------------------------------------------------------------------------
+# Prestart (fiches pré-démarrage) : entreprise, forfait, état, utilisation
+# --------------------------------------------------------------------------
+PRESTART_LOGO_MAX = 400_000  # caractères (data URI) acceptés par le Prestart : le logo part sur les téléphones
+
+
+def logo_pour_prestart(logo):
+    """Logo réduit pour le Prestart (512 px au plus) : il est envoyé à chaque téléphone.
+    Sans Pillow, ou si l'image est illisible, on n'envoie le logo que s'il est déjà assez léger."""
+    if not logo:
+        return ""
+    try:
+        import base64
+        import io
+
+        from PIL import Image
+
+        _entete, donnees = logo.split(",", 1)
+        img = Image.open(io.BytesIO(base64.b64decode(donnees)))
+        img.load()
+        img = img.convert("RGBA") if img.mode not in ("RGB", "RGBA") else img
+        img.thumbnail((512, 512))
+        sortie = io.BytesIO()
+        img.save(sortie, format="PNG", optimize=True)
+        reduit = "data:image/png;base64," + base64.b64encode(sortie.getvalue()).decode("ascii")
+        if len(reduit) > PRESTART_LOGO_MAX:  # image très détaillée : JPEG sur fond blanc
+            fond = Image.new("RGB", img.size, (255, 255, 255))
+            fond.paste(img, mask=img.split()[-1] if img.mode == "RGBA" else None)
+            sortie = io.BytesIO()
+            fond.save(sortie, format="JPEG", quality=85, optimize=True)
+            reduit = "data:image/jpeg;base64," + base64.b64encode(sortie.getvalue()).decode("ascii")
+        if len(reduit) <= PRESTART_LOGO_MAX:
+            return reduit
+    except Exception as e:  # noqa: BLE001
+        log.info("Logo Prestart non réduit : %s", e)
+    return logo if len(logo) <= PRESTART_LOGO_MAX else ""
+
+
+def creer_entreprise_prestart(*, tenant, nom, logo, active, fin, max_engins, max_telephones, max_sites):
+    """Crée ou met à jour l'entreprise dans le Prestart avec son forfait. Renvoie (tenant, erreur).
+    Le Prestart bloque au-delà des quantités ; après `fin` : 7 jours de grâce puis blocage."""
+    url = f"{settings.PRESTART_BASE_URL}/api/service/enterprise"
+    payload = {
+        "tenant": tenant, "name": nom, "logo": logo_pour_prestart(logo), "active": bool(active),
+        "fin": fin.isoformat() if fin else "",
+        "max_engins": int(max_engins or 0), "max_telephones": int(max_telephones or 0),
+        "max_sites": int(max_sites or 0),
+    }
+    try:
+        r = requests.post(url, json=payload, headers=_HEADERS, timeout=settings.METRICS_HTTP_TIMEOUT)
+        r.raise_for_status()
+        return r.json().get("tenant"), None
+    except Exception as e:  # noqa: BLE001
+        log.warning("Création entreprise Prestart KO (%s): %s", nom, e)
+        return None, str(e)
+
+
+def propager_etat_prestart(tenant_id, active: bool):
+    """Suspendre (active=False) ouvre 7 jours de grâce côté Prestart, puis bloque."""
+    if not tenant_id:
+        return
+    url = f"{settings.PRESTART_BASE_URL}/api/service/module-state"
+    _post_state(url, {"tenant": tenant_id, "active": bool(active)}, "Prestart")
+
+
+def fetch_prestart_usage(tenant_id):
+    """Engins, téléphones, sites utilisés, fiches du mois, limites et état de l'abonnement."""
+    url = f"{settings.PRESTART_BASE_URL}/api/service/usage"
+    try:
+        r = requests.get(url, params={"tenant": tenant_id}, headers=_HEADERS, timeout=5)
+        r.raise_for_status()
+        return r.json(), None
+    except Exception as e:  # noqa: BLE001
+        log.warning("Prestart usage KO: %s", e)
+        return None, str(e)
+
+
 def creer_user_forage(enterprise_id, username, password, role):
     """Crée/maj le compte dans l'app Forage. Renvoie (ok, erreur)."""
     if enterprise_id is None:

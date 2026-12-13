@@ -130,6 +130,7 @@ SERVICE_API_KEY = os.environ.get("SERVICE_API_KEY", "dev-service-key-change-me")
 # URLs publiques des modules (utilisées pour la bascule et le rapport).
 FORAGE_BASE_URL = os.environ.get("FORAGE_BASE_URL", "https://gedrilling.duckdns.org").rstrip("/")
 MINE_BASE_URL = os.environ.get("MINE_BASE_URL", "https://gemining.duckdns.org").rstrip("/")
+PRESTART_BASE_URL = os.environ.get("PRESTART_BASE_URL", "https://prestart.faeststore.com").rstrip("/")
 
 # URL publique du portail lui-même (injectée dans la barre de bascule).
 PORTAIL_BASE_URL = os.environ.get("PORTAIL_BASE_URL", "https://geportail.duckdns.org").rstrip("/")

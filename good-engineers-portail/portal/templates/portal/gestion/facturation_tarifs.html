@@ -28,7 +28,7 @@
 </div>
 
 <div class="sect">
-  <p class="hint">Prix mensuel facturé par module. La facture d'une entreprise additionne les tarifs de ses modules actifs (Forage, Mine). Montants en entiers (FCFA).</p>
+  <p class="hint">Prix mensuel facturé par module. La facture d'une entreprise additionne les tarifs de ses modules actifs (Forage, Mine, Prestart). Prestart : prix mensuel du module (peut être 0) + quantités souscrites × prix unitaires. Montants en entiers (FCFA).</p>
   <form method="post">
     {% csrf_token %}
     {% for t in tarifs %}
@@ -38,6 +38,14 @@
       <div><label>Devise</label><input name="devise_{{ t.code }}" value="{{ t.devise }}"></div>
       <div><label class="chk"><input type="checkbox" name="actif_{{ t.code }}" {% if t.actif %}checked{% endif %}> Actif</label></div>
     </div>
+    {% if t.code == "prestart" %}
+    <div class="trow">
+      <div><label>Prestart — prix par engin / mois</label><input type="number" min="0" step="1" name="prix_par_engin_{{ t.code }}" value="{{ t.prix_par_engin }}"></div>
+      <div><label>par téléphone / mois</label><input type="number" min="0" step="1" name="prix_par_telephone_{{ t.code }}" value="{{ t.prix_par_telephone }}"></div>
+      <div><label>par site / mois</label><input type="number" min="0" step="1" name="prix_par_site_{{ t.code }}" value="{{ t.prix_par_site }}"></div>
+      <div></div>
+    </div>
+    {% endif %}
     {% endfor %}
     <button class="btn primaire" type="submit">Enregistrer les tarifs</button>
   </form>

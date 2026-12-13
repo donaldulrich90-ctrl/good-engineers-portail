@@ -27,6 +27,8 @@ from .models import (Employe, Entreprise, Facture, FactureLigne, JetonConsomme,
 from .services import (
     creer_entreprise_forage,
     creer_entreprise_mine,
+    creer_entreprise_prestart,
+    fetch_prestart_usage,
     creer_user_forage,
     creer_user_mine,
     fetch_forage_besoins,
@@ -42,21 +44,33 @@ from .services import (
 )
 from .sso import mint_token
 
-OFFRE_LABELS = {"forage": "Forage seul", "mine": "Mine seule", "suite": "Suite intégrale"}
+OFFRE_LABELS = {"forage": "Forage seul", "mine": "Mine seule", "suite": "Suite intégrale", "prestart": "Prestart"}
 
 
 def _offre(entreprise):
-    mods = entreprise.modules_actifs()
+    tous = entreprise.modules_actifs()
+    mods = [m for m in tous if m in ("forage", "mine")]
     if len(mods) >= 2:
         return "suite"
     if mods == ["forage"]:
         return "forage"
     if mods == ["mine"]:
         return "mine"
+    if "prestart" in tous:
+        return "prestart"
     return "aucune"
 
-MODULE_URLS = {"forage": settings.FORAGE_BASE_URL, "mine": settings.MINE_BASE_URL}
-MODULE_LABELS = {"forage": "Forage", "mine": "Mine"}
+
+def _offre_label(entreprise):
+    offre = _offre(entreprise)
+    label = OFFRE_LABELS.get(offre, "—")
+    if offre != "prestart" and "prestart" in entreprise.modules_actifs():
+        label += " + Prestart"
+    return label
+
+MODULE_URLS = {"forage": settings.FORAGE_BASE_URL, "mine": settings.MINE_BASE_URL,
+               "prestart": settings.PRESTART_BASE_URL}
+MODULE_LABELS = {"forage": "Forage", "mine": "Mine", "prestart": "Prestart"}
 
 
 def healthz(request):
@@ -112,7 +126,7 @@ def dashboard(request):
 
     ent = profil.entreprise
     modules = []
-    for m in ("forage", "mine"):
+    for m in ("forage", "mine", "prestart"):
         modules.append({
             "cle": m,
             "label": MODULE_LABELS[m],
@@ -125,8 +139,11 @@ def dashboard(request):
         "modules": modules,
         "profil": profil,
         "offre": offre,
-        "offre_label": OFFRE_LABELS.get(offre, "—"),
+        "offre_label": _offre_label(ent),
         "est_suite": offre == "suite",
+        "nb_modules": len(ent.modules_actifs()),
+        "a_prestart": "prestart" in ent.modules_actifs(),
+        "a_rapport": any(m in ("forage", "mine") for m in ent.modules_actifs()),
     })
 
 
@@ -145,6 +162,8 @@ def go_module(request, module):
     username, role, ent_id = profil.identite_module(module)
     modules_actifs = [m for m in profil.entreprise.modules_actifs()
                       if profil.peut_acceder(m)]
+    if module in ("forage", "mine"):
+        modules_actifs = [m for m in modules_actifs if m in ("forage", "mine")]
     token, jti = mint_token(
         module=module, username=username, role=role, ent_id=ent_id,
         modules=modules_actifs, display_name=profil.user.get_full_name() or username,
@@ -152,7 +171,7 @@ def go_module(request, module):
     JetonConsomme.objects.create(jti=jti, module=module, username=str(username))
 
     base = MODULE_URLS[module]
-    # L'application expose /sso (Forage) ou /sso/ (Mine) ; on envoie le jeton.
+    # L'application expose /sso (Forage, Prestart) ou /sso/ (Mine) ; on envoie le jeton.
     sep = "/sso/" if module == "mine" else "/sso"
     url = f"{base}{sep}?token={urllib.parse.quote(token)}"
     return redirect(url)
@@ -169,7 +188,8 @@ def api_nav(request):
         return JsonResponse({"modules": []})
     mods = [{"cle": m, "label": MODULE_LABELS[m],
              "url": f"{settings.PORTAIL_BASE_URL}/go/{m}/"}
-            for m in profil.entreprise.modules_actifs() if profil.peut_acceder(m)]
+            for m in profil.entreprise.modules_actifs()
+            if m in ("forage", "mine") and profil.peut_acceder(m)]
     return JsonResponse({"portail": settings.PORTAIL_BASE_URL, "modules": mods})
 
 
@@ -329,7 +349,7 @@ def gestion_clients(request):
     for e in Entreprise.objects.all():
         clients.append({
             "obj": e,
-            "offre": OFFRE_LABELS.get(_offre(e), "—"),
+            "offre": _offre_label(e),
             "nb_comptes": e.profils.count(),
         })
         stats["total"] += 1
@@ -353,14 +373,35 @@ def gestion_client_edit(request, client_id=None):
         slug = (request.POST.get("slug") or "").strip() or slugify(nom)
         module_forage = bool(request.POST.get("module_forage"))
         module_mine = bool(request.POST.get("module_mine"))
+        module_prestart = bool(request.POST.get("module_prestart"))
         active = bool(request.POST.get("active"))
         forage_id = (request.POST.get("forage_enterprise_id") or "").strip()
         mine_tenant = (request.POST.get("mine_tenant_id") or "").strip()
         type_mine = (request.POST.get("type_mine") or "").strip()
         _types_ok = {c[0] for c in Entreprise.TYPE_MINE_CHOICES}
 
+        def _quantite(cle):
+            try:
+                return max(0, int((request.POST.get(cle) or "0").strip() or "0"))
+            except ValueError:
+                return None
+        p_engins = _quantite("prestart_max_engins")
+        p_tels = _quantite("prestart_max_telephones")
+        p_sites = _quantite("prestart_max_sites")
+        p_fin_txt = (request.POST.get("prestart_fin") or "").strip()
+        try:
+            p_fin = date.fromisoformat(p_fin_txt) if p_fin_txt else None
+        except ValueError:
+            p_fin = False
+
         if not nom:
             erreur = "Le nom est obligatoire."
+        elif None in (p_engins, p_tels, p_sites):
+            erreur = "Prestart : les nombres d'engins, de téléphones et de sites doivent être des nombres entiers."
+        elif p_fin is False:
+            erreur = "Prestart : date de fin d'abonnement invalide."
+        elif module_prestart and not (p_engins and p_tels and p_sites):
+            erreur = "Prestart : indique le forfait (au moins 1 engin, 1 téléphone et 1 site)."
         elif type_mine not in _types_ok:
             erreur = "Le type de mine (ciel ouvert, souterraine ou carrière) est obligatoire."
         else:
@@ -391,6 +432,9 @@ def gestion_client_edit(request, client_id=None):
                 "module_forage": module_forage, "module_mine": module_mine,
                 "forage_enterprise_id": forage_val if module_forage else None,
                 "mine_tenant_id": mine_val if module_mine else "",
+                "module_prestart": module_prestart,
+                "prestart_max_engins": p_engins, "prestart_max_telephones": p_tels,
+                "prestart_max_sites": p_sites, "prestart_fin": p_fin,
             }
 
             # Logo de l'entreprise : fichier image -> data URI (base64) stocké en BD.
@@ -412,6 +456,20 @@ def gestion_client_edit(request, client_id=None):
 
             if erreur:
                 return render(request, "portal/gestion/client_edit.html", {"ent": ent, "erreur": erreur})
+
+            # Prestart : crée ou met à jour l'entreprise avec son forfait (quantités, fin, logo réduit).
+            # Décocher le module ne supprime rien : le signal suspend (7 jours de grâce, puis blocage).
+            if module_prestart:
+                tenant = (ent.prestart_tenant_id if ent and ent.prestart_tenant_id else "") or slug.lower()
+                logo_actuel = champs["logo"] if "logo" in champs else (ent.logo if ent else "")
+                pid, err = creer_entreprise_prestart(
+                    tenant=tenant, nom=nom, logo=logo_actuel, active=active, fin=p_fin,
+                    max_engins=p_engins, max_telephones=p_tels, max_sites=p_sites,
+                )
+                if pid:
+                    champs["prestart_tenant_id"] = pid
+                else:
+                    soucis.append(f"Prestart ({err})")
             try:
                 if ent:
                     for k, v in champs.items():
@@ -427,7 +485,11 @@ def gestion_client_edit(request, client_id=None):
             except Exception as e:  # noqa: BLE001
                 erreur = f"Enregistrement impossible : {e}"
 
-    return render(request, "portal/gestion/client_edit.html", {"ent": ent, "erreur": erreur})
+    usage_prestart = None
+    if ent and ent.module_prestart and ent.prestart_tenant_id:
+        usage_prestart, _err = fetch_prestart_usage(ent.prestart_tenant_id)
+    return render(request, "portal/gestion/client_edit.html",
+                  {"ent": ent, "erreur": erreur, "usage_prestart": usage_prestart})
 
 
 @gestionnaire
@@ -497,7 +559,7 @@ def gestion_comptes(request, client_id):
     comptes = ent.profils.select_related("user").all()
     return render(request, "portal/gestion/comptes.html", {
         "ent": ent, "comptes": comptes, "erreur": erreur, "ok": ok,
-        "offre": OFFRE_LABELS.get(_offre(ent), "—"),
+        "offre": _offre_label(ent),
     })
 
 
@@ -1189,17 +1251,39 @@ def _modules_actifs_codes(entreprise):
         codes.append("forage")
     if entreprise.module_mine:
         codes.append("mine")
+    if entreprise.module_prestart:
+        codes.append("prestart")
     return codes
 
 
+def _lignes_module(entreprise, code, tarif, periode):
+    """Lignes de facture d'un module : (libellé, montant). Prestart : forfait + quantités souscrites."""
+    from decimal import Decimal
+    lignes = []
+    if tarif.prix_mensuel:
+        lignes.append((f"Abonnement {tarif.libelle} — {periode}", tarif.prix_mensuel))
+    if code == "prestart":
+        for n, prix, nom in (
+            (entreprise.prestart_max_engins, tarif.prix_par_engin, "engin"),
+            (entreprise.prestart_max_telephones, tarif.prix_par_telephone, "téléphone"),
+            (entreprise.prestart_max_sites, tarif.prix_par_site, "site"),
+        ):
+            if n and prix:
+                lignes.append((f"{tarif.libelle} — {n} {nom}{'s' if n > 1 else ''} × {prix:,.0f}".replace(",", " ")
+                               + f" — {periode}", prix * n))
+    if not lignes:
+        lignes.append((f"Abonnement {tarif.libelle} — {periode}", Decimal("0")))
+    return lignes
+
+
 def _montant_attendu(entreprise, tarifs):
-    """Montant mensuel attendu = somme des tarifs des modules actifs."""
+    """Montant mensuel attendu = somme des lignes des modules actifs."""
     from decimal import Decimal
     total = Decimal("0")
     for code in _modules_actifs_codes(entreprise):
         t = tarifs.get(code)
         if t and t.actif:
-            total += t.prix_mensuel
+            total += sum((m for _l, m in _lignes_module(entreprise, code, t, "")), Decimal("0"))
     return total
 
 
@@ -1266,6 +1350,14 @@ def facturation_tarifs(request):
                 t.prix_mensuel = Decimal(val or "0")
             except Exception:  # noqa: BLE001
                 pass
+            for champ in ("prix_par_engin", "prix_par_telephone", "prix_par_site"):
+                brut = request.POST.get(f"{champ}_{t.code}")
+                if brut is not None:
+                    try:
+                        from decimal import Decimal
+                        setattr(t, champ, max(Decimal(brut.strip() or "0"), Decimal("0")))
+                    except Exception:  # noqa: BLE001
+                        pass
             if lib:
                 t.libelle = lib
             t.devise = dev
@@ -1300,10 +1392,11 @@ def facture_nouvelle(request):
         for code in codes:
             t = tarifs.get(code)
             if t and t.actif:
-                FactureLigne.objects.create(
-                    facture=fac, libelle=f"Abonnement {t.libelle} — {periode}",
-                    module_code=code, montant=t.prix_mensuel or Decimal("0"),
-                )
+                for libelle, montant in _lignes_module(ent, code, t, periode):
+                    FactureLigne.objects.create(
+                        facture=fac, libelle=libelle[:120], module_code=code,
+                        montant=montant or Decimal("0"),
+                    )
         fac.maj_statut()
     return redirect(reverse("facture_detail", args=[fac.pk]))
 
