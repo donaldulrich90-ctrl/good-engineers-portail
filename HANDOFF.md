@@ -5,7 +5,7 @@
 
 ## 1. Vue d'ensemble
 
-SaaS multi-tenant pour sociétés minières, composé de **3 applications** déployées
+SaaS multi-tenant pour sociétés minières, composé de **4 applications** déployées
 sur un **Coolify auto-hébergé** (VPS Contabo).
 
 | App | Rôle | Stack | Dépôt GitHub | URL publique |
@@ -13,6 +13,7 @@ sur un **Coolify auto-hébergé** (VPS Contabo).
 | **Forage** | Forage / drilling | Node/Express + SQLite | `donaldulrich90-ctrl/DRILLING-GE` | https://gedrilling.duckdns.org |
 | **Mine** | Mining | Django + SQLite/JSON par tenant | `donaldulrich90-ctrl/GEMINING-1` | https://gemining.duckdns.org |
 | **Portail** | Console client consolidée + personnel | Django (ORM + migrations) | `donaldulrich90-ctrl/good-engineers-portail` | https://geportail.duckdns.org |
+| **Prestart** | Fiches pré-démarrage des engins (téléphones, hors connexion), par abonnement | Node 22 sans dépendance + SQLite (`node:sqlite`) | `donaldulrich90-ctrl/prestart-waud` | https://prestart.faeststore.com |
 
 Propriétaire GitHub : **donaldulrich90-ctrl**. Branche par défaut : **main**.
 
@@ -23,6 +24,7 @@ Propriétaire GitHub : **donaldulrich90-ctrl**. Branche par défaut : **main**.
   - Forage (gedrilling) : `c1bc2nr5yjnrzkv7f0o6iydk`
   - Mine (gemining) : `b5pfvomd4fen3xg20w6k1md8`
   - Portail (geportail) : `fqo7r7pdaoubpdague25hznq`
+  - Prestart (prestart.faeststore.com) : `oc5oexrfflwcgwi7fqhcrnjp` — volume `/data`, variables `SERVICE_API_KEY` et `SSO_SHARED_SECRET` (mêmes valeurs que le Portail)
 - **Déployer** = bouton **Redeploy** sur la page de l'app → Coolify récupère le dernier `main` et reconstruit l'image. **Un seul build à la fois.**
 - **Portail** : `migrate` + `collectstatic` au démarrage (Dockerfile) ; base SQLite persistante sur volume `/app/data/portail.db`. Les migrations Django s'appliquent donc automatiquement au redéploiement.
 - **Forage/Mine** : données persistantes via volumes (uploads, `GE_DATA_ROOT`, bases SQLite par tenant).
@@ -140,3 +142,14 @@ L'app expose aussi une URL « Deploy Webhook (auth required) » (`/api/v1/deploy
 ### Conditions
 - La machine qui exécute Claude Code (ou GitHub pour l'option A) doit pouvoir **joindre `37.60.243.107:8000`**. Sur ton PC/VPS : OK. Dans un bac à sable cloud restreint : peut être bloqué.
 - **Ne jamais committer** les secrets (webhook secret, token API) dans le dépôt. Les garder en variable d'environnement / gestionnaire de secrets.
+
+## Prestart (module par abonnement)
+
+- Le Portail crée l'entreprise côté Prestart (`POST /api/service/enterprise` : `tenant`, `name`, `logo` réduit, `active`, `fin`,
+  `max_engins`, `max_telephones`, `max_sites`), la suspend (`POST /api/service/module-state` : 7 jours de grâce puis blocage)
+  et lit son utilisation (`GET /api/service/usage?tenant=`). En-tête `X-Service-Key`.
+- Bascule : `/go/prestart/` → `PRESTART_BASE_URL/sso?token=` (aud `prestart`, `ent` = `prestart_tenant_id`).
+  Rôle `admin` si `role_portail == "admin"`, sinon `chef`. Tous les comptes de l'entreprise y ont accès.
+- Facture Prestart = prix mensuel du module + quantités souscrites × prix unitaires (`ModuleTarif.prix_par_engin/telephone/site`).
+- Migration `0010_prestart`. Le logo est réduit avec Pillow (512 px) avant l'envoi : il part sur chaque téléphone.
+

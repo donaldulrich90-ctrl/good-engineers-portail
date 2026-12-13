@@ -17,22 +17,27 @@ class ProfilInline(admin.StackedInline):
 
 @admin.register(Entreprise)
 class EntrepriseAdmin(admin.ModelAdmin):
-    list_display = ("nom", "active", "module_forage", "module_mine",
+    list_display = ("nom", "active", "module_forage", "module_mine", "module_prestart",
                     "forage_enterprise_id", "mine_tenant_id")
-    list_filter = ("active", "module_forage", "module_mine")
+    list_filter = ("active", "module_forage", "module_mine", "module_prestart")
     search_fields = ("nom", "slug", "mine_tenant_id")
     prepopulated_fields = {"slug": ("nom",)}
     fieldsets = (
         (None, {"fields": ("nom", "slug", "active")}),
         ("Modules souscrits", {
-            "fields": ("module_forage", "module_mine"),
+            "fields": ("module_forage", "module_mine", "module_prestart"),
             "description": "Décocher un module le détache pour ce client. "
                            "Les données restent en base : recocher rend tout.",
         }),
         ("Correspondance avec les applications", {
-            "fields": ("forage_enterprise_id", "mine_tenant_id"),
+            "fields": ("forage_enterprise_id", "mine_tenant_id", "prestart_tenant_id"),
             "description": "Relie cette entreprise à son enregistrement dans "
                            "Forage (enterpriseId) et dans la Mine (tenant).",
+        }),
+        ("Forfait Prestart", {
+            "fields": ("prestart_max_engins", "prestart_max_telephones", "prestart_max_sites", "prestart_fin"),
+            "description": "Modifier ici n'envoie pas le forfait au Prestart : passer par la fiche client "
+                           "(console propriétaire) pour le propager.",
         }),
     )
 

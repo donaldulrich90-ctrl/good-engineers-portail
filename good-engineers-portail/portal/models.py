@@ -35,6 +35,7 @@ class Entreprise(models.Model):
     # --- Modules souscrits (les « cases à cocher ») ---------------------
     module_forage = models.BooleanField("module Forage", default=False)
     module_mine = models.BooleanField("module Mine", default=False)
+    module_prestart = models.BooleanField("module Prestart", default=False)
 
     # --- Mapping vers chaque application --------------------------------
     # Forage (DRILLING-GE) identifie l'entreprise par un entier (enterprises.id).
@@ -47,6 +48,18 @@ class Entreprise(models.Model):
         "tenant côté Mine", max_length=120, blank=True, default="",
         help_text="L'identifiant de tenant dans GOOD ENGINEERS OS (ex: 'default' ou un slug).",
     )
+
+    # Prestart (fiches pré-démarrage) identifie l'entreprise par un identifiant texte (le slug).
+    prestart_tenant_id = models.CharField(
+        "entreprise côté Prestart", max_length=64, blank=True, default="",
+        help_text="L'identifiant de l'entreprise dans le Prestart (créé automatiquement).",
+    )
+    # Forfait Prestart : quantités souscrites (le Prestart bloque au-delà) et fin d'abonnement
+    # (après la fin : 7 jours de grâce avec avertissement, puis blocage).
+    prestart_max_engins = models.PositiveIntegerField("Prestart : engins", default=0)
+    prestart_max_telephones = models.PositiveIntegerField("Prestart : téléphones", default=0)
+    prestart_max_sites = models.PositiveIntegerField("Prestart : sites", default=0)
+    prestart_fin = models.DateField("Prestart : fin de l'abonnement", null=True, blank=True)
 
     # Logo de l'entreprise abonnée (data URI base64), affiché sur la page d'accueil.
     logo = models.TextField("logo (data URI)", blank=True, default="")
@@ -75,6 +88,8 @@ class Entreprise(models.Model):
             mods.append("forage")
         if self.module_mine and self.mine_tenant_id:
             mods.append("mine")
+        if self.module_prestart and self.prestart_tenant_id:
+            mods.append("prestart")
         return mods
 
 
@@ -121,6 +136,10 @@ class Profil(models.Model):
             return bool(self.forage_username)
         if module == "mine":
             return bool(self.mine_username)
+        if module == "prestart":
+            # Tous les comptes de l'entreprise ouvrent l'espace chef du Prestart ;
+            # seul l'administrateur du compte client y gère engins, téléphones et sites.
+            return True
         return False
 
     def identite_module(self, module: str):
@@ -129,6 +148,9 @@ class Profil(models.Model):
             return self.forage_username, (self.forage_role or "foreur"), self.entreprise.forage_enterprise_id
         if module == "mine":
             return self.mine_username, (self.mine_role or "Invite"), self.entreprise.mine_tenant_id
+        if module == "prestart":
+            role = "admin" if self.role_portail == "admin" else "chef"
+            return self.user.username, role, self.entreprise.prestart_tenant_id
         return None, None, None
 
 
@@ -361,13 +383,18 @@ class RapportCommentaire(models.Model):
 # ---------------------------------------------------------------------------
 class ModuleTarif(models.Model):
     """Tarif mensuel d'un module. La facture d'une entreprise additionne les
-    tarifs de ses modules actifs."""
+    tarifs de ses modules actifs. Pour le Prestart, on ajoute les quantités
+    souscrites (engins, téléphones, sites) multipliées par leur prix unitaire."""
 
-    MODULES = [("forage", "Forage"), ("mine", "Mine")]
+    MODULES = [("forage", "Forage"), ("mine", "Mine"), ("prestart", "Prestart")]
 
     code = models.CharField("module", max_length=20, unique=True, choices=MODULES)
     libelle = models.CharField("libellé", max_length=80)
     prix_mensuel = models.DecimalField("prix mensuel", max_digits=14, decimal_places=0, default=0)
+    # Prix unitaires par mois (Prestart).
+    prix_par_engin = models.DecimalField("prix par engin", max_digits=14, decimal_places=0, default=0)
+    prix_par_telephone = models.DecimalField("prix par téléphone", max_digits=14, decimal_places=0, default=0)
+    prix_par_site = models.DecimalField("prix par site", max_digits=14, decimal_places=0, default=0)
     devise = models.CharField("devise", max_length=8, default="XOF")
     actif = models.BooleanField("actif", default=True)
 
