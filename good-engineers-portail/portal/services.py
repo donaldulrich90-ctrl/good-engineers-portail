@@ -214,15 +214,20 @@ def logo_pour_prestart(logo):
     return logo if len(logo) <= PRESTART_LOGO_MAX else ""
 
 
-def creer_entreprise_prestart(*, tenant, nom, logo, active, fin, max_engins, max_telephones, max_sites):
+def creer_entreprise_prestart(*, tenant, nom, logo, active, fin, max_engins, max_telephones, max_sites,
+                              forage_id=None, mine_id=None):
     """Crée ou met à jour l'entreprise dans le Prestart avec son forfait. Renvoie (tenant, erreur).
-    Le Prestart bloque au-delà des quantités ; après `fin` : 7 jours de grâce puis blocage."""
+    Le Prestart bloque au-delà des quantités ; après `fin` : 7 jours de grâce puis blocage.
+    forage_id / mine_id : la même entreprise dans GEDRILLING et GEMining ; leur volet Santé & sécurité
+    y retrouve ses fiches Prestart (vide = lien retiré)."""
     url = f"{settings.PRESTART_BASE_URL}/api/service/enterprise"
     payload = {
         "tenant": tenant, "name": nom, "logo": logo_pour_prestart(logo), "active": bool(active),
         "fin": fin.isoformat() if fin else "",
         "max_engins": int(max_engins or 0), "max_telephones": int(max_telephones or 0),
         "max_sites": int(max_sites or 0),
+        "forage_id": str(forage_id) if forage_id else "",
+        "mine_id": str(mine_id) if mine_id else "",
     }
     try:
         r = requests.post(url, json=payload, headers=_HEADERS, timeout=settings.METRICS_HTTP_TIMEOUT)

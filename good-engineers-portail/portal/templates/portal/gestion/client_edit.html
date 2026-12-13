@@ -78,14 +78,14 @@
     <div class="toggles">
       <label><input type="checkbox" name="module_forage" {% if ent.module_forage %}checked{% endif %}> Module Forage</label>
       <label><input type="checkbox" name="module_mine" {% if ent.module_mine %}checked{% endif %}> Module Mine</label>
-      <label><input type="checkbox" name="module_prestart" {% if ent.module_prestart %}checked{% endif %}> Module Prestart</label>
+      <label><input type="checkbox" name="module_prestart" {% if ent.module_prestart %}checked{% endif %}> Module Prestart (volet Santé &amp; sécurité)</label>
       <label><input type="checkbox" name="active" {% if ent.active or not ent %}checked{% endif %}> Entreprise active</label>
     </div>
   </div>
 
   <div class="sect">
     <h3>Forfait Prestart</h3>
-    <p class="hint">Fiches pré-démarrage des engins, sur les téléphones des opérateurs. Le Prestart bloque au-delà des quantités souscrites. Après la date de fin (ou si le module est décoché) : 7 jours de grâce avec avertissement, puis blocage. Rien n'est effacé.</p>
+    <p class="hint">Fiches pré-démarrage des engins, sur les téléphones des opérateurs, à choisir dès la création du compte ou à ajouter plus tard. Elles apparaissent dans le volet Santé &amp; sécurité de GEDRILLING et de GEMining, où chaque fiche s'imprime au format papier. Le mode manuel (fiches papier vierges) reste disponible. Le Prestart bloque au-delà des quantités souscrites. Après la date de fin (ou si le module est décoché) : 7 jours de grâce avec avertissement, puis blocage. Rien n'est effacé.</p>
     <div class="form-grid">
       <div><label for="prestart_max_engins">Engins</label>
         <input id="prestart_max_engins" name="prestart_max_engins" type="number" min="0" step="1" value="{{ ent.prestart_max_engins|default:0 }}"></div>

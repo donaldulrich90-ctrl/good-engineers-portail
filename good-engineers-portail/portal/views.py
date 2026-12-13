@@ -465,6 +465,7 @@ def gestion_client_edit(request, client_id=None):
                 pid, err = creer_entreprise_prestart(
                     tenant=tenant, nom=nom, logo=logo_actuel, active=active, fin=p_fin,
                     max_engins=p_engins, max_telephones=p_tels, max_sites=p_sites,
+                    forage_id=champs.get("forage_enterprise_id"), mine_id=champs.get("mine_tenant_id"),
                 )
                 if pid:
                     champs["prestart_tenant_id"] = pid
