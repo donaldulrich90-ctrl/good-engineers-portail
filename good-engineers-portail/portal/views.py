@@ -28,6 +28,7 @@ from .services import (
     creer_entreprise_forage,
     creer_entreprise_mine,
     creer_entreprise_prestart,
+    fetch_prestart_affiches,
     fetch_prestart_usage,
     creer_user_forage,
     creer_user_mine,
@@ -487,10 +488,14 @@ def gestion_client_edit(request, client_id=None):
                 erreur = f"Enregistrement impossible : {e}"
 
     usage_prestart = None
+    affiches_prestart = None
     if ent and ent.module_prestart and ent.prestart_tenant_id:
         usage_prestart, _err = fetch_prestart_usage(ent.prestart_tenant_id)
+        if usage_prestart:
+            affiches_prestart, _err = fetch_prestart_affiches(ent.prestart_tenant_id)
     return render(request, "portal/gestion/client_edit.html",
-                  {"ent": ent, "erreur": erreur, "usage_prestart": usage_prestart})
+                  {"ent": ent, "erreur": erreur, "usage_prestart": usage_prestart,
+                   "affiches_prestart": affiches_prestart})
 
 
 @gestionnaire
