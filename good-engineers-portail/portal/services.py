@@ -261,7 +261,7 @@ def fetch_prestart_usage(tenant_id):
 def fetch_prestart_affiches(tenant_id):
     """Sites ouverts de l'entreprise et lien (valable 12 h) vers leurs affiches QR à imprimer.
     Le QR de chaque affiche ouvre le Prestart avec le code du site : employés et personnes
-    extérieures (sous-traitants, visiteurs) y activent leur téléphone, en français, anglais ou hindi."""
+    extérieures (sous-traitants, visiteurs) y activent leur téléphone, en français, anglais, hindi ou chinois."""
     url = f"{settings.PRESTART_BASE_URL}/api/service/affiches"
     try:
         r = requests.get(url, params={"tenant": tenant_id}, headers=_HEADERS, timeout=5)
