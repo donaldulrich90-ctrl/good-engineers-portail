@@ -152,4 +152,12 @@ L'app expose aussi une URL « Deploy Webhook (auth required) » (`/api/v1/deploy
   Rôle `admin` si `role_portail == "admin"`, sinon `chef`. Tous les comptes de l'entreprise y ont accès.
 - Facture Prestart = prix mensuel du module + quantités souscrites × prix unitaires (`ModuleTarif.prix_par_engin/telephone/site`).
 - Migration `0010_prestart`. Le logo est réduit avec Pillow (512 px) avant l'envoi : il part sur chaque téléphone.
+- Affiches QR : la fiche client (console) affiche le lien « imprimer les affiches » (`GET /api/service/affiches?tenant=`,
+  lien signé valable 12 h, une page A4 par site ouvert). Le QR ouvre `PRESTART_BASE_URL/?site=<code>` : employés et
+  personnes extérieures (sous-traitants, visiteurs) activent leur téléphone en français, anglais, hindi ou chinois ; chaque
+  téléphone compte dans le forfait. Le chef imprime aussi les affiches depuis l'espace chef (onglet Sites).
+- Étiquettes QR des engins : même appel (`engins` = nombre d'engins en service, `lien_etiquettes` = lien signé 12 h),
+  lien « imprimer les étiquettes » sur la fiche client. Planches A4 de 8 étiquettes de 105 × 74 mm ; le QR ouvre
+  `PRESTART_BASE_URL/?e=<code de l'engin>` et la fiche de cet engin sur un téléphone déjà activé. Le chef les imprime
+  aussi depuis l'espace chef (onglet Engins).
 

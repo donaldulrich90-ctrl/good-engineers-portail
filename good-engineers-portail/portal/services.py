@@ -258,6 +258,20 @@ def fetch_prestart_usage(tenant_id):
         return None, str(e)
 
 
+def fetch_prestart_affiches(tenant_id):
+    """Sites ouverts de l'entreprise et lien (valable 12 h) vers leurs affiches QR à imprimer.
+    Le QR de chaque affiche ouvre le Prestart avec le code du site : employés et personnes
+    extérieures (sous-traitants, visiteurs) y activent leur téléphone, en français, anglais, hindi ou chinois."""
+    url = f"{settings.PRESTART_BASE_URL}/api/service/affiches"
+    try:
+        r = requests.get(url, params={"tenant": tenant_id}, headers=_HEADERS, timeout=5)
+        r.raise_for_status()
+        return r.json(), None
+    except Exception as e:  # noqa: BLE001
+        log.warning("Prestart affiches KO: %s", e)
+        return None, str(e)
+
+
 def creer_user_forage(enterprise_id, username, password, role):
     """Crée/maj le compte dans l'app Forage. Renvoie (ok, erreur)."""
     if enterprise_id is None:
