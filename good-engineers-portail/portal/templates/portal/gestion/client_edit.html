@@ -117,6 +117,14 @@
       Affiches QR : aucun site ouvert pour l'instant. Le chef de l'entreprise crée ses sites dans l'espace chef du Prestart, puis les affiches apparaissent ici.
       {% endif %}
     </p>
+    {% if affiches_prestart.lien_etiquettes %}
+    <p class="hint" style="margin:8px 0 0">
+      Étiquettes QR à coller dans les engins ({{ affiches_prestart.engins }} engin{{ affiches_prestart.engins|pluralize }} en service) :
+      <a href="{{ affiches_prestart.lien_etiquettes }}" target="_blank" rel="noopener"><strong>imprimer les étiquettes</strong></a>
+      (planches A4 de 8 étiquettes autocollantes de 105 × 74 mm). L'opérateur scanne l'étiquette avec son téléphone activé :
+      la fiche de l'engin s'ouvre, l'engin déjà choisi.
+    </p>
+    {% endif %}
     {% endif %}
     {% elif ent.module_prestart %}
     <p class="hint" style="margin:12px 0 0">Utilisation non disponible : le Prestart ne répond pas.</p>
