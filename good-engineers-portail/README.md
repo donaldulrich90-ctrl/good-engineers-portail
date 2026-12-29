@@ -86,7 +86,8 @@ C'est un **troisième service**, à côté de `gedrilling` et `gemining`.
 6. Au démarrage, le conteneur fait `migrate` + `collectstatic` tout seul.
 7. Crée le compte admin du portail :
    `python manage.py createsuperuser` (via le terminal Coolify du service),
-   puis ouvre `/admin/`.
+   puis ouvre `/admin/`. Sans terminal : définis `PORTAL_ADMIN_PASSWORD`,
+   redéploie, connecte-toi avec `proprietaire`, puis retire la variable.
 
 ### En local
 
